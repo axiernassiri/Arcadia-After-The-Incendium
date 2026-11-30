@@ -90,6 +90,20 @@ func _ready() -> void:
 		mat.set_shader_parameter("palette_tex", _palette_tex)
 		mat.set_shader_parameter("map_size", map_size)
 		mat.set_shader_parameter("paper_tex", load("res://assets/ui/map_paper.png"))
+		# smooth borders and relief, baked by tools/make_map_fx.py
+		mat.set_shader_parameter("fx_tex", load("res://map/%s_fx.png" % l))
+		mat.set_shader_parameter("wraps", l in WRAP_LAYERS)
+		mat.set_shader_parameter("edge_colour", _edge_colour(l))
+		# tiling terrain materials and where they lie (tools/make_terrain_materials.py, make_map_fx.py)
+		if ResourceLoader.exists("res://map/%s_mat.png" % l):
+			mat.set_shader_parameter("mat_tex", load("res://map/%s_mat.png" % l))
+			mat.set_shader_parameter("mat2_tex", load("res://map/%s_mat2.png" % l))
+			for m in ["grass", "forest", "rock", "snow", "sand", "fields"]:
+				mat.set_shader_parameter(m + "_tex", load("res://assets/terrain/%s.png" % m))
+			mat.set_shader_parameter("use_materials", true)
+		if l == "ground":   # the sea: depth colour, ripples and shore foam (the sky keeps its open air)
+			mat.set_shader_parameter("water_tex", load("res://assets/terrain/water.png"))
+			mat.set_shader_parameter("use_water", true)
 		s.material = mat
 		s.visible = (l == layer and not globe_active)
 		add_child(s)
@@ -287,6 +301,8 @@ func refresh() -> void:
 		var c := province_colour(id)
 		var fogged := not explored(id)
 		c.a = 0.92 if fogged else 0.78
+		if not fogged and p["owner"] == "" and mode in ["political", "diplomacy"]:
+			c.a = 0.30   # nobody's land: let the terrain show, like EU4's uncolonised provinces
 		_palette_img.set_pixel(id, 0, c)
 		var key := 0.98 if fogged else float(_owner_keys.get(p["owner"], 0.0))
 		_palette_img.set_pixel(id, 1, Color(key, 0, 0, 1))
@@ -318,9 +334,14 @@ func select_node(node: String) -> void:
 	_labels.queue_redraw()
 
 
+func _edge_colour(l: String) -> Color:
+	return Color(0.085, 0.205, 0.40) if l == "ground" else Color(0.56, 0.68, 0.88)   # the deep ocean's colour
+
+
 func _set_clear_colour() -> void:
-	## Past the map's edge, keep showing the open sea (or open sky) instead of a black void.
-	RenderingServer.set_default_clear_color(Color(0.118, 0.285, 0.505) if layer == "ground" else Color(0.56, 0.68, 0.88))
+	## Past the map's edge, keep showing the open sea (or open sky) instead of a black void; the map
+	## shader fades its edges into the same colour.
+	RenderingServer.set_default_clear_color(_edge_colour(layer))
 
 
 func set_globe_active(active: bool) -> void:
@@ -582,8 +603,11 @@ func _draw_labels() -> void:
 				var c := _sp(sum / weight)
 				if not _on_screen(c, 400.0):
 					continue
+				# nation names fade out as you zoom in, so they never sit on top of the province names
+				var alpha := (0.62 if not show_names else 0.30) * (1.0 - smoothstep(1.6, 2.8, z))
+				if alpha < 0.02:
+					continue
 				c = _clear_spot(c, nation_font, Game.nations[tag]["short"].to_upper(), size, markers)
-				var alpha := 0.62 if not show_names else 0.30
 				_text(_labels, nation_font, c, Game.nations[tag]["short"].to_upper(), size, Color(1, 0.98, 0.92, alpha),
 					maxi(2, size / 9), Color(0.05, 0.04, 0.03, alpha * 0.7))
 	if Game.doomsday_active:
@@ -606,7 +630,10 @@ func _draw_labels() -> void:
 		if not _on_screen(c):
 			continue
 		if not explored(id):
-			_text(_labels, font, c, "?", 16, Color(1, 1, 1, 0.45), 2)
+			# a faint "?" once you're close enough to care; zoomed out, the fog speaks for itself
+			var qa := 0.45 * smoothstep(0.7, 1.2, z)
+			if qa > 0.02:
+				_text(_labels, font, c, "?", 16, Color(1, 1, 1, qa), 2)
 			continue
 		var top := c + Vector2(0, -15)
 		var ix := 0.0

@@ -565,3 +565,6 @@ def neighbours_fast(ids, provinces, sea_reach):
 
 if __name__ == "__main__":
     main()
+    # the map shader's smooth borders and relief are baked from the new index
+    import make_map_fx
+    make_map_fx.main()

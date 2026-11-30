@@ -838,6 +838,24 @@ func _initialize() -> void:
 	game.new_game("SKY")
 	check(game.humans.is_empty(), "a single-player game has no other humans")
 
+	# ---- the map's baked effects (smooth borders, relief) match the map they were made from
+	for l in ["ground", "sky"]:
+		var fx_img: Image = load("res://map/%s_fx.png" % l).get_image()
+		var ix_img: Image = load("res://map/%s_index.png" % l).get_image()
+		check(fx_img.get_size() == ix_img.get_size(), "map/%s_fx.png matches the %s map (%s); rerun tools/make_map_fx.py after map changes" % [l, l, str(fx_img.get_size())])
+		for mf in ["mat", "mat2"]:
+			var mi: Image = load("res://map/%s_%s.png" % [l, mf]).get_image()
+			check(mi.get_size() == ix_img.get_size(), "map/%s_%s.png (terrain materials) matches the %s map" % [l, mf, l])
+	var gfx: Image = load("res://map/ground_fx.png").get_image()
+	if gfx.is_compressed():
+		gfx.decompress()
+	var men_cap: Vector2 = game.provinces[game.capital_of("MEN")]["centre"]
+	check(gfx.detect_alpha() != Image.ALPHA_NONE and gfx.get_pixel(5, 5).a > 0.5 and gfx.get_pixelv(Vector2i(men_cap)).a < 0.02,
+		"the sea's depth is baked: deep far out at sea, none on land")
+	for m in ["grass", "forest", "rock", "snow", "sand", "fields", "water"]:
+		var mt: Texture2D = load("res://assets/terrain/%s.png" % m)
+		check(mt != null and mt.get_image().has_mipmaps(), "terrain material %s exists, with mipmaps (no shimmer when zoomed out)" % m)
+
 	# ---- selling provinces
 	game.new_game("MEN")
 	var for_sale: Array = game.dip.sellable("MEN", "SYL")

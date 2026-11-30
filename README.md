@@ -160,6 +160,11 @@ The simulation has no UI code. The UI listens to its signals and calls its actio
 1. Replace `map/source/lore_map.png` with a new drawing, or paint `map/source/land_mask.png` (white land on black) and `map/source/region_mask.png` (one colour per region; the colours are listed in `tools/trace_lore_map.py`) yourself.
 2. If you replaced the drawing, run `python3 tools/trace_lore_map.py`. It needs Python 3 with numpy, scipy, scikit-image and Pillow. It finds the land and region outlines. The region boundary lines at the top of the script are traced by hand for the current map, so adjust them for a new one.
 3. Run `python3 tools/generate_map.py --force-provinces`. Lore names (Mentos, Bay of Pigs, Space Observatory, White Haze...) are placed by the anchors at the top of the script; other province names come from name pools per region. Without `--force-provinces`, your hand edits to `data/provinces.json` are kept, but then the province count and order must not change.
+4. Run `python3 tools/make_map_fx.py` (`tools/build_world.py` does it for you). It bakes `map/<layer>_fx.png` (the distance field the map shader draws smooth borders from, and the relief shading) and `map/<layer>_mat.png` / `_mat2.png` (where each terrain material lies). The sim test fails if they no longer match the map.
+
+The six tiling terrain materials (grass, forest, rock, snow, sand, fields) and the sea's wave texture (`water.png`) in `assets/terrain/` are painted by `python3 tools/make_terrain_materials.py`; edit its colours or patterns and rerun it. Each province's mix of materials is the `MIX` table at the top of `tools/make_map_fx.py`. Keep mipmaps on in their import settings.
+
+What's planned for the graphics, and the tools for it: see `docs/GRAPHICS.md`.
 
 ## Extending with data
 

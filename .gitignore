@@ -2,3 +2,5 @@
 *.import
 export/
 tests/ui_snapshots/out/
+# the terrain materials need mipmaps (set in their import files), so keep those
+!assets/terrain/*.png.import
